@@ -426,13 +426,15 @@ let DB=load(); const save=()=>{try{localStorage.setItem(LS,JSON.stringify(DB))}c
 let matIdx=-1, stage=1, cur=-1, running=false, speakToken=0, abLoop=false;
 let dueSet=null, sessionStuck=[], sessionNew=0;
 const audio=new Audio(); const urls=new Map(); let curKey='';
+const BUILD='v2-2026-12-05-10:45';
 /* 播放自愈：意外停住自动拉起，拉不起则推进下一句 */
 let expectPlaying=false,stallN=0,chainNext=null,dbgEl=null;
 setInterval(()=>{
   if(!dbgEl&&document.body){dbgEl=document.createElement('div');
     dbgEl.style.cssText='position:fixed;left:8px;bottom:6px;font-size:10px;color:#999;z-index:9;pointer-events:none';
+    dbgEl.textContent=BUILD;
     document.body.appendChild(dbgEl)}
-  if(!expectPlaying){if(dbgEl)dbgEl.textContent='';return}
+  if(!expectPlaying){if(dbgEl)dbgEl.textContent=BUILD+(DB.q&&DB.q.length?' | 📋'+(DB.qi+1)+'/'+DB.q.length:'');return}
   if(audio.paused){stallN++;audio.play().catch(()=>{});
     if(stallN>=3){stallN=0;expectPlaying=false;const f=chainNext;chainNext=null;if(f)f()}
   }else stallN=0;
