@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>音频自检</title>
+<style>body{font-family:-apple-system,sans-serif;padding:14px;background:#f4f6f1;font-size:15px}
+button{display:block;width:100%;padding:13px;margin:8px 0;font-size:16px;border:1px solid #ccc;border-radius:10px;background:#fff}
+#log{white-space:pre-wrap;background:#111;color:#8f8;font-size:12px;padding:10px;border-radius:8px;min-height:260px;user-select:text}</style>
+</head>
+<body>
+<h3>音频自检（点下面的按钮）</h3>
+<button onclick="run()">1️⃣ 一键自检（只测加载，不发声）</button>
+<button onclick="playtest()">2️⃣ 发声测试（点我 = 授权发声）</button>
+<button onclick="copyLog()">3️⃣ 复制结果 → 发给 Minis</button>
+<div id="log"></div>
+<script>
+const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+const L=[];
+function log(m){L.push(m);document.getElementById('log').textContent=L.join('\n')}
+function copyLog(){const t=L.join('\n');navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>log('（已复制）'),()=>{const r=document.createRange();r.selectNodeContents(document.getElementById('log'));const s=getSelection();s.removeAllRanges();s.addRange(r)})}
+async function run(){
+  log('== 自检开始 ==');
+  // 1 材料
+  try{const r=await fetch('materials.json');const d=await r.json();
+    log('1 材料: '+r.status+' 共'+d.length+'篇');
+    const c=d.find(m=>m.items&&m.items.some(x=>x.clip));
+    const clip=c.items.find(x=>x.clip).clip;
+    log('2 样例clip: '+clip);
+    // 2 探测 clip（按页面同款顺序）
+    const bases=[location.href.replace(/[^/]*$/,'')+'media/','https://hvrrgfe.github.io/beisong-helper/media/','https://raw.githubusercontent.com/qwedc-1357/beisong-audio/main/'];
+    for(const b of bases){
+      const url=b+String(clip).replace(/^media\//,'');
+      const ok=await probe(url);
+      log('   '+(ok?'✓':'✗')+' '+url);
+    }
+  }catch(e){log('材料加载失败: '+e.message)}
+  log('== 自检结束 ==');
+}
+function probe(url){return new Promise(res=>{
+  const p=new Audio();p.preload='metadata';
+  const to=setTimeout(()=>{res('超时')},8000);
+  p.onloadedmetadata=()=>{clearTimeout(to);res(true)};
+  p.onerror=()=>{clearTimeout(to);res(false)};
+  p.src=url})}
+async function playtest(){
+  log('== 发声测试 ==');
+  const audio=new Audio();
+  audio.src=SILENT;
+  try{await audio.play();log('1 静音解锁: OK')}catch(e){log('1 静音解锁: '+e.name)}
+  const url='https://hvrrgfe.github.io/beisong-helper/media/clips/yw0_0.mp3';
+  audio.src=url;
+  const p=audio.play();
+  if(p)p.then(()=>log('2 真声 play: resolve')).catch(e=>log('2 真声 play: '+e.name));
+  setTimeout(()=>{log('3 1.5s后: paused='+audio.paused+' ct='+audio.currentTime.toFixed(1))},1500);
+  audio.onended=()=>log('4 播完 ended ✓');
+}
+</script>
+</body>
+</html>
