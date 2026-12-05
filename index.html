@@ -723,7 +723,10 @@ function playSrcWithFallback(path,onReady){ // 依次尝试基址，找到能加
   const start=()=>{
     const url=baseCache[cat]+remMedia(path);onReady(url)};
   if(baseCache[cat]!=null){start();return}
-  const cands=[mediaBase()].concat(altBases());
+  const cands=(()=>{
+    if(location.protocol!=='http')return[mediaBase()].concat(altBases());   // 离线 file://：本地优先
+    if(cat==='bili')return['https://raw.githubusercontent.com/qwedc-1357/beisong-audio/main/','https://hvrrgfe.github.io/beisong-helper/media/'].concat(altBases());
+    return[mediaBase(),'https://hvrrgfe.github.io/beisong-helper/media/'].concat(altBases())})();
   let i=0;
   const tryNext=()=>{
     if(i>=cands.length){baseCache[cat]=cands[0];onReady(null);return}
