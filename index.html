@@ -321,6 +321,7 @@ body.tv #pausePanel .pp2,body.tv .gen{font-size:20px}
   <div class="frow"><label>每句重复</label><select id="kRep"><option value="1">1遍</option><option value="2">2遍</option><option value="3">3遍</option></select></div>
   <div class="frow"><label>长句切分</label><select id="kChunk"><option value="full">整句</option><option value="part">短句</option></select></div>
   <div class="frow"><label>提示比例</label><input type="range" id="kHint" min="0" max="100" step="10"><span id="kHintV"></span></div>
+  <div class="frow"><label>队列播完</label><select id="kQLoop"><option value="1">从头循环</option><option value="0">结束停止</option></select></div>
   <div class="frow"><label>存储</label><span id="storeInfo" style="font-size:13px"></span></div>
   <div class="frow btns"><button class="btn" id="btnGc" type="button">清理孤儿缓存</button>
     <button class="btn" id="btnWipe" type="button">清空全部音频</button></div>
@@ -1171,6 +1172,7 @@ $('#btnSet').onclick=async()=>{
   $('#kSpd').value=DB.settings.speed;$('#kSpdV').textContent=' '+DB.settings.speed.toFixed(2)+'×';
   $('#kRep').value=DB.settings.rep;$('#kChunk').value=DB.settings.chunk;
   $('#kHint').value=DB.settings.hint;$('#kHintV').textContent=' '+DB.settings.hint+'%';
+  $('#kQLoop').value=(DB.settings.qLoop===0?'0':'1');
   try{const est=await navigator.storage.estimate();
     $('#storeInfo').textContent='音频 '+(est.usage/1048576).toFixed(1)+' MB / 配额 '+(est.quota/1048576|0)+' MB'}catch(e){}
   $('#setDlg').showModal()};
@@ -1179,6 +1181,7 @@ $('#setSave').onclick=()=>{DB.settings.api=$('#setApi').value.trim();
   DB.settings.gap=$('#kGap').value;DB.settings.mask=+$('#kMask').value;
   DB.settings.speed=+$('#kSpd').value;DB.settings.rep=+$('#kRep').value;
   DB.settings.chunk=$('#kChunk').value;DB.settings.hint=+$('#kHint').value;
+  DB.settings.qLoop=$('#kQLoop').value==='0'?0:1;
   save();cache.clear();$('#setDlg').close();toast('设置已保存')};
 $('#btnGc').onclick=async()=>{ // 清理孤儿缓存
   const valid=new Set();
@@ -1327,11 +1330,15 @@ function enterMat(id){
 }
 function qAdvance(){
   if(!DB.q||!DB.q.length){hideToast();return}
-  if(DB.qi>=DB.q.length-1){DB.q=null;save();renderQChip();toast('🎉 队列全部完成');return}
+  if(DB.qi>=DB.q.length-1){
+    if(DB.settings.qLoop!==0){DB.qi=0;save();renderQChip();
+      toast('🔄 队列循环：回到第一篇',2500);
+      setTimeout(()=>{enterMat(DB.q[0]);setTimeout(()=>playIndex(0),350)},1200);return}
+    DB.q=null;save();renderQChip();toast('🎉 队列全部完成');return}
   DB.qi++;save();renderQChip();
   const nm=DB.materials.find(m=>m.id===DB.q[DB.qi]);
   toast('📋 下一篇：'+esc(nm?nm.title:''),2500);
-  setTimeout(()=>enterMat(DB.q[DB.qi]),2300);
+  setTimeout(()=>{enterMat(DB.q[DB.qi]);setTimeout(()=>playIndex(0),350)},1200);
 }
 function renderQChip(){
   const b=$('#btnQ');
