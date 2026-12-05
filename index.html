@@ -644,9 +644,17 @@ function showPause(sec,onDone){
   pauseAbort=()=>{clearInterval(iv);p.style.display='none'}}
 function hidePause(){if(pauseAbort)pauseAbort();pauseAbort=null;
   const p=$('#pausePanel');if(p)p.style.display='none'}
+/* 一篇播完的统一出口：整篇循环 → 整套连播 → 队列下一篇 → 结算 */
+function finishMaterial(){
+  running=false;setPlayBtn();markSpeaking(-1);cur=-1;$('#nowInfo').textContent='';setExpect(false);
+  if(DB.settings.autoLoop){toast('🔄 整篇循环',1500);setTimeout(()=>{if(matIdx>=0&&DB.settings.autoLoop)playIndex(0)},700);return}
+  if(DB.settings.autoNext){setTimeout(()=>{if(DB.settings.autoNext)nextMaterial()},700);return}
+  if(DB.q&&DB.q.length){setTimeout(qAdvance,700);return}
+  sessionEnd()}
 /* 整套连播：播完一篇自动切下一篇材料 */
 function nextMaterial(){
   if(!DB.materials.length)return;
+  if(DB.q&&DB.q.length){qAdvance();return}
   const ni=(matIdx+1)%DB.materials.length;
   matIdx=ni;cur=-1;abLoop=false;dueSet=null;sessionStuck=[];sessionNew=0;
   renderAll();resumePrompt();preloadMaterial(S());
@@ -656,10 +664,7 @@ function nextMaterial(){
 async function afterSentence(){
   if(!S())return;const m=S();
   const n=slen(m);
-  const done=()=>{running=false;setPlayBtn();
-    if(DB.settings.autoLoop){setTimeout(()=>playIndex(0),700);return}
-    if(DB.settings.autoNext){setTimeout(nextMaterial,700);return}
-    sessionEnd();qAdvance()};
+  const done=()=>{finishMaterial()};
   const g=String(DB.settings.gap);
   if(stage===1){ // 磨耳朵：连播
     if(cur<n-1){playIndex(cur+1)}else done();
@@ -794,9 +799,7 @@ function playClipChain(i){
     let j=i+1;
     while(j<slen(m)&&!its[j].clip)j++;
     if(j<slen(m))playClipChain(j);
-    else{running=false;setPlayBtn();markSpeaking(-1);cur=-1;$('#nowInfo').textContent='';setExpect(false);
-      if(DB.settings.autoLoop){toast('🔄 整篇循环',1500);setTimeout(()=>{if(matIdx>=0&&DB.settings.autoLoop)playClipChain(0)},700)}
-      else if(DB.settings.autoNext){setTimeout(()=>{if(DB.settings.autoNext)nextMaterial()},700)}}}
+    else{finishMaterial()}}
   );
 }
 /* 整段音频 seek 播放（政史地生带背：一个大 m4a，按句跳时间点） */
@@ -823,9 +826,7 @@ function playSeekChain(i){
     audio.ontimeupdate=null;audio.onended=null;audio.onloadedmetadata=null;audio.pause();
     if(abLoop){playSeekChain(i);return}   // 单句循环
     if(i+1<slen(m)&&its[i+1].s!=null)playSeekChain(i+1);
-    else{running=false;setPlayBtn();markSpeaking(-1);cur=-1;$('#nowInfo').textContent='';setExpect(false);
-      if(DB.settings.autoLoop){toast('🔄 整篇循环',1500);setTimeout(()=>{if(matIdx>=0&&DB.settings.autoLoop)playSeekChain(0)},700)}
-      else if(DB.settings.autoNext){setTimeout(()=>{if(DB.settings.autoNext)nextMaterial()},700)}}}
+    else{finishMaterial()}}
   seekTimer=setInterval(()=>{ // 某些浏览器 currentTime 设置后仍从头播，强制拉回
     if(audio.currentTime<startAt-1.5||audio.currentTime>endAt+8){seekTo()}
     if(++tries>600){finish()}
